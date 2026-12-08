@@ -1,0 +1,28 @@
+# docker-compose.yml — Bridge + watcher; Bridge needs a paid Proton plan
+services:
+  bridge:
+    image: ghcr.io/asyncura/proton-mail-bridge:latest
+    volumes: ["./bridge:/root"]
+    ports: ["127.0.0.1:1143:143", "127.0.0.1:1025:25"]
+    restart: unless-stopped
+
+  n2e:
+    build: .
+    user: "${UID:-501}:${GID:-20}"
+    depends_on: [bridge]
+    environment:
+      IMAP_HOST: bridge            # published container port forwards to the bridge
+      IMAP_PORT: "143"
+      IMAP_USER: ${IMAP_USER}
+      IMAP_PASS: ${IMAP_PASS}
+      SMTP_HOST: bridge
+      SMTP_PORT: "25"
+      SMTP_USER: ${IMAP_USER}
+      SMTP_PASS: ${IMAP_PASS}
+      PB_ADDRESS: ${PB_ADDRESS}    # xyz@pbsync.com
+    volumes: ["./out:/app/out", "./state:/app/state"]
+    command: >
+      python n2e.py mail
+      --criteria '(FROM "ed@wheresyoured.at" SINCE 01-Jan-2026)'
+      --watch 1800 --to /app/out --email-to ${PB_ADDRESS}
+
